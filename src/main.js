@@ -164,12 +164,18 @@ addEventListener('resize', size); size();
 const P = T.path, NP = P.length - 1, state = { f: 0 }, bar = $('#bar i');
 const at = f => { f = Math.min(Math.max(f, 0), NP); const i = Math.min(Math.floor(f), NP - 1), t = f - i, a = P[Math.max(i - 1, 0)], b = P[i], c = P[i + 1], d = P[Math.min(i + 2, NP)]; return b.map((_, k) => b[k] + .5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + t * (3 * (b[k] - c[k]) + d[k] - a[k])))); };
 new LocomotiveScroll({ lenisOptions: { lerp: calm ? 1 : .075, wheelMultiplier: .9, smoothWheel: !calm }, scrollCallback: () => ScrollTrigger.update() });
-gsap.to(state, { f: NP, ease: 'none', scrollTrigger: { trigger: '#track', start: 'top top', end: 'bottom bottom', scrub: true, onUpdate: s => { gsap.set(bar, { scaleX: s.progress }); if (s.progress > .004) gsap.to('#cue', { autoAlpha: 0, duration: .6, overwrite: true }); } } });
+gsap.to(state, { f: NP, ease: 'none', scrollTrigger: { trigger: '#track', start: 'top top', end: 'bottom bottom', scrub: true, onUpdate: s => { gsap.set(bar, { scaleX: s.progress }); if (s.progress > .004) hint(false); } } });
+// "Scroll karo": shown as soon as the room opens, until the visitor scrolls. The camera takes a short step forward and back, to show that the room moves
+const peek = { f: 0 }; let step, seen = false;
+function hint(v) {
+  if (v) { if (state.f > .5) return; gsap.to('#cue', { autoAlpha: 1, y: 0, duration: .5, ease: 'power2.out' }); if (!calm) step = gsap.timeline({ delay: .5, repeat: 1, repeatDelay: 3 }).to(peek, { f: 17, duration: 1.1, ease: 'sine.inOut' }).to(peek, { f: 0, duration: 1.1, ease: 'sine.inOut' }); }
+  else if (!seen) { seen = true; step?.kill(); gsap.to(peek, { f: 0, duration: .8, ease: 'sine.out' }); gsap.to('#cue', { autoAlpha: 0, y: 14, duration: .5, overwrite: true }); }
+}
 const mouse = { x: 0, y: 0 }; if (!calm) addEventListener('pointermove', e => { if (e.pointerType === 'mouse') gsap.to(mouse, { x: e.clientX / innerWidth - .5, y: e.clientY / innerHeight - .5, duration: 1.4, ease: 'power2.out' }); });
 
 const look = new THREE.Vector3(), side = new THREE.Vector3(); let shown = 0, ms = 16, last = 0, wait = 90, freeze = Q.get('t');
 function render(t) {
-  time.value = freeze ? +freeze : calm ? 0 : t; birds.forEach(b => b(calm ? 5 : time.value + 20)); shown += (state.f - shown) * (calm ? 1 : .3);
+  time.value = freeze ? +freeze : calm ? 0 : t; birds.forEach(b => b(calm ? 5 : time.value + 20)); const goal = Math.min(state.f + peek.f, NP); shown += (goal - shown) * (calm ? 1 : .3);
   const p = at(shown), a = cam.aspect; cam.position.copy(V(p[0], p[1], p[2])); look.copy(V(p[3], p[4], p[5])); side.subVectors(look, cam.position); const D = side.length();
   cam.up.set(0, 1, 0); cam.lookAt(look); cam.translateX(mouse.x * .035 * Math.min(D, 1)); cam.translateY(-mouse.y * .025 * Math.min(D, 1)); cam.lookAt(look);
   const vf = 450 / p[6] * (a > 16 / 9 ? 16 / 9 / a : a < 1 ? 1.16 : 1); cam.fov = Math.atan(vf) * 360 / Math.PI; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
@@ -179,7 +185,7 @@ function render(t) {
 let ceil = 9, moved = 0, slow = 0; gsap.ticker.lagSmoothing(0);
 render(0); renderer.getContext().finish?.(); audio.entered.then(intro);
 gsap.ticker.add(t => {
-  if (Math.abs(state.f - shown) > .01) moved = t; render(t); const d = Math.min((t - last) * 1000, 100); last = t; ms += (d - ms) * .04;
+  if (Math.abs(state.f + peek.f - shown) > .01) moved = t; render(t); const d = Math.min((t - last) * 1000, 100); last = t; ms += (d - ms) * .04;
   if (fixed || --wait > 0 || document.hidden) return;
   if (ms > 18.3 && scale > (small ? 1.5 : 1.2)) { scale = Math.max(small ? 1.5 : 1.2, Math.min(scale, top) * .9); size(); wait = 100; ms = 16.7; ceil = scale; slow = t; }
   else if (ceil < 9 && t - slow > 20 && t - moved > 2.5) { ceil = Math.min(9, ceil * 1.12); slow = t; }      // a short load elsewhere must not leave the picture soft
@@ -187,6 +193,6 @@ gsap.ticker.add(t => {
 });
 function intro() {
   gsap.to('#veil', { opacity: 0, duration: calm ? .3 : 2.6, ease: 'power2.inOut', onComplete: () => $('#veil').remove() });
-  if (!calm) gsap.to('#cue i', { y: 12, opacity: 0, duration: 1.5, repeat: -1, ease: 'power1.in' });
+  hint(true);
 }
 window.__room = { state, ready: true, scene, renderer, get shown() { return shown; }, get ms() { return ms; }, get px() { return [main.width, main.height, main.samples]; }, get info() { return { ...renderer.info.render, ...renderer.info.memory }; }, get audio() { return audio.state; } };

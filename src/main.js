@@ -12,6 +12,7 @@ const $ = s => document.querySelector(s), S = G.S, Q = new URLSearchParams(locat
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, small = Math.min(screen.width, screen.height) < 600;
 const V = (x, y, z) => new THREE.Vector3(x * S, z * S, -y * S);      // room units (z up) -> metres (y up)
 
+const audio = sound($('#snd'), $('#gate'));
 // ---------- renderer
 const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, depth: false });
 renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false;
@@ -176,7 +177,7 @@ function render(t) {
   draw(film, null);
 }
 let ceil = 9, moved = 0, slow = 0; gsap.ticker.lagSmoothing(0);
-render(0); renderer.getContext().finish?.(); intro();
+render(0); renderer.getContext().finish?.(); audio.entered.then(intro);
 gsap.ticker.add(t => {
   if (Math.abs(state.f - shown) > .01) moved = t; render(t); const d = Math.min((t - last) * 1000, 100); last = t; ms += (d - ms) * .04;
   if (fixed || --wait > 0 || document.hidden) return;
@@ -188,5 +189,4 @@ function intro() {
   gsap.to('#veil', { opacity: 0, duration: calm ? .3 : 2.6, ease: 'power2.inOut', onComplete: () => $('#veil').remove() });
   if (!calm) gsap.to('#cue i', { y: 12, opacity: 0, duration: 1.5, repeat: -1, ease: 'power1.in' });
 }
-const audio = sound($('#snd'));
-window.__room = { state, ready: true, scene, renderer, get shown() { return shown; }, get ms() { return ms; }, get px() { return [main.width, main.height, main.samples]; }, get info() { return { ...renderer.info.render, ...renderer.info.memory }; }, get audio() { return audio(); } };
+window.__room = { state, ready: true, scene, renderer, get shown() { return shown; }, get ms() { return ms; }, get px() { return [main.width, main.height, main.samples]; }, get info() { return { ...renderer.info.render, ...renderer.info.memory }; }, get audio() { return audio.state; } };

@@ -1,0 +1,1 @@
+{"name":"kamra","private":true,"type":"module","scripts":{"build":"esbuild src/main.js --bundle --minify --format=esm --outfile=public/main.js --loader:.css=css"},"dependencies":{"esbuild":"^0.28.2","gsap":"^3.15.1","locomotive-scroll":"^5.1.2","three":"^0.188.0"}}
